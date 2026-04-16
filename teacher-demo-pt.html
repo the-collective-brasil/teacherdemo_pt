@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>The Collective — Demo do Professor</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:#e0f2f1;}
+  @keyframes fadeUp   {from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes fadeIn   {from{opacity:0}to{opacity:1}}
+  @keyframes floatUp  {from{opacity:0;transform:translateY(14px) scale(0.92)}to{opacity:1;transform:translateY(0) scale(1)}}
+  @keyframes countUp  {from{opacity:0;transform:scale(0.6)}to{opacity:1;transform:scale(1)}}
+  @keyframes pulse    {0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+  @keyframes twinkle  {0%,100%{opacity:0.2;transform:scale(0.8)}50%{opacity:1;transform:scale(1.2)}}
+  .ws-enter {animation:fadeIn  0.35s ease forwards}
+  .ws-fadeup{opacity:0;animation:fadeUp  0.55s ease forwards}
+  .ws-float {opacity:0;animation:floatUp 0.5s  ease forwards}
+  .ws-count {opacity:0;animation:countUp 0.65s cubic-bezier(0.34,1.56,0.64,1) forwards}
+  ::-webkit-scrollbar{width:3px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:rgba(0,0,0,0.15);border-radius:2px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useRef} = React;
+
+// ── TOKENS ────────────────────────────────────────────────────────────────────
+const WA = {bg:"#ECE5DD",header:"#128C7E",headerDark:"#075E54",bubble:"#FFFFFF",outgoing:"#DCF8C6",green:"#25D366",text:"#111B21",subtext:"#667781"};
+
+// ── WRAP HELPERS ──────────────────────────────────────────────────────────────
+function Orb({x,y,size,color,opacity=0.18,blur=60}){
+  return <div style={{position:"absolute",left:x,top:y,width:size,height:size,borderRadius:"50%",background:color,opacity,filter:`blur(${blur}px)`,pointerEvents:"none"}}/>;
+}
+function Stars({n=12,seed=1}){
+  return <>{Array.from({length:n},(_,i)=>({x:((i*137.5*seed)%100),y:((i*97.3*seed)%100),size:2+(i%3),delay:(i*0.3)%2})).map((s,i)=>(
+    <div key={i} style={{position:"absolute",left:`${s.x}%`,top:`${s.y}%`,width:s.size,height:s.size,borderRadius:"50%",background:"#fff",animation:`twinkle ${1.5+s.delay}s ease-in-out infinite`,animationDelay:`${s.delay}s`,pointerEvents:"none"}}/>
+  ))}</>;
+}
+function WrapDots({total,current}){
+  return <div style={{position:"absolute",top:12,left:"50%",transform:"translateX(-50%)",display:"flex",gap:5,zIndex:10}}>
+    {Array.from({length:total}).map((_,i)=>(
+      <div key={i} style={{height:3,width:i===current?20:6,borderRadius:3,background:i<=current?"rgba(255,255,255,0.95)":"rgba(255,255,255,0.28)",transition:"all 0.3s"}}/>
+    ))}
+  </div>;
+}
+
+// ── WRAP SLIDES ───────────────────────────────────────────────────────────────
+function WrapSlideIntro(){
+  return <div className="ws-enter" style={{width:"100%",height:"100%",background:"linear-gradient(145deg,#0a2540 0%,#0d3d2e 50%,#0a1628 100%)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",position:"relative",overflow:"hidden",padding:28}}>
+    <Orb x="-10%" y="-15%" size={240} color="#25D366" opacity={0.22} blur={80}/>
+    <Orb x="50%" y="55%" size={200} color="#128C7E" opacity={0.18} blur={70}/>
+    <Stars n={18} seed={3}/>
+    <div className="ws-fadeup" style={{animationDelay:"0.1s",textAlign:"center"}}>
+      <div style={{fontSize:10,fontFamily:"'DM Sans',sans-serif",fontWeight:500,letterSpacing:3,textTransform:"uppercase",color:"#25D366",marginBottom:16}}>The Collective · Semana 1</div>
+      <div style={{fontSize:11,fontFamily:"'DM Sans',sans-serif",color:"rgba(255,255,255,0.5)",marginBottom:6}}>Sua</div>
+      <div style={{fontSize:40,fontFamily:"'Syne',sans-serif",fontWeight:800,lineHeight:1.0,color:"#fff",marginBottom:6,textShadow:"0 0 50px rgba(37,211,102,0.3)"}}>Semana de<br/>Aprendizagem</div>
+      <div style={{fontSize:20,fontFamily:"'Syne',sans-serif",fontWeight:700,color:"#25D366",marginBottom:24,animation:"pulse 2s ease-in-out infinite"}}>Ana ✦</div>
+      <div style={{fontSize:11,fontFamily:"'DM Sans',sans-serif",color:"rgba(255,255,255,0.35)",letterSpacing:0.5}}>7–11 de Abril · G4</div>
+    </div>
+    <div style={{position:"absolute",bottom:22,fontSize:10,fontFamily:"'DM Sans',sans-serif",color:"rgba(255,255,255,0.3)",letterSpacing:1}}>Toque para começar →</div>
+  </div>;
+}
+
+function WrapSlideMoments({sk}){
+  const [count,setCount]=useState(0);
+  useEffect(()=>{setCount(0);let i=0;const t=setInterval(()=>{i++;setCount(i);if(i>=4)clearInterval(t);},200);return()=>clearInterval(t);},[sk]);
+  return <div className="ws-enter" style={{width:"100%",height:"100%",background:"linear-gradient(160deg,#0d1b2a 0%,#1a3a2a 100%)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",position:"relative",overflow:"hidden",padding:28}}>
+    <Orb x="-20%" y="20%" size={280} color="#25D366" opacity={0.14} blur={90}/><Orb x="60%" y="-20%" size={180} color="#00BCD4" opacity={0.11} blur={70}/><Stars n={14} seed={7}/>
+    <div className="ws-fadeup" style={{animationDelay:"0.05s",textAlign:"center"}}>
+      <div style={{fontSize:10,fontFamily:"'DM Sans',sans-serif",fontWeight:500,letterSpacing:3,textTransform:"uppercase",color:"rgba(255,255,255,0.38)",marginBottom:20}}>Esta semana você</div>
+      <div style={{fontSize:88,fontFamily:"'Syne',sans-serif",fontWeight:800,lineHeight:1,color:"#25D366",textShadow:"0 0 70px rgba(37,211,102,0.5)",transition:"all 0.15s"}}>{count}</div>
+      <div style={{fontSize:20,fontFamily:"'Syne',sans-serif",fontWeight:700,color:"#fff",marginTop:6,marginBottom:20}}>momentos<br/>documentados</div>
+      <div style={{display:"flex",gap:8,justifyContent:"center",flexWrap:"wrap"}}>
+        {["Seg","Qua","Qui","Sex"].map((d,i)=>(
+          <div key={d} className="ws-float" style={{animationDelay:`${0.4+i*0.1}s`,background:"rgba(37,211,102,0.15)",border:"1px solid rgba(37,211,102,0.4)",borderRadius:18,padding:"4px 12px",fontSize:11,fontFamily:"'DM Sans',sans-serif",color:"#25D366",fontWeight:500}}>{d} ✓</div>
+        ))}
+      </div>
+    </div>
+  </div>;
+}
+
+function WrapSlideChildren(){
+  const names=["João","Sofia","Pedro","Sthefanie"],colors=["#25D366","#00BCD4","#FF9800","#E91E8C"];
+  return <div className="ws-enter" style={{width:"100%",height:"100%",background:"linear-gradient(155deg,#1a0a2e 0%,#0d2640 100%)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",position:"relative",overflow:"hidden",padding:24}}>
+    <Orb x="60%" y="-10%" size={230} color="#9C27B0" opacity={0.14} blur={80}/><Orb x="-15%" y="60%" size={180} color="#00BCD4" opacity={0.11} blur={70}/><Stars n={16} seed={11}/>
+    <div style={{textAlign:"center",width:"100%"}}>
+      <div className="ws-fadeup" style={{animationDelay:"0.05s"}}>
+        <div style={{fontSize:10,fontFamily:"'DM Sans',sans-serif",fontWeight:500,letterSpacing:3,textTransform:"uppercase",color:"rgba(255,255,255,0.38)",marginBottom:8}}>Você observou</div>
+        <div style={{fontSize:72,fontFamily:"'Syne',sans-serif",fontWeight:800,lineHeight:1,background:"linear-gradient(90deg,#25D366,#00BCD4,#9C27B0)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent",backgroundClip:"text"}}>4</div>
+        <div style={{fontSize:18,fontFamily:"'Syne',sans-serif",fontWeight:700,color:"#fff",marginBottom:20}}>crianças esta semana</div>
+      </div>
+      <div style={{display:"flex",flexDirection:"column",gap:8,width:"100%"}}>
+        {names.map((name,i)=>(
+          <div key={name} className="ws-float" style={{animationDelay:`${0.3+i*0.11}s`,display:"flex",alignItems:"center",gap:10,background:"rgba(255,255,255,0.05)",border:`1px solid ${colors[i]}33`,borderRadius:12,padding:"9px 13px"}}>
+            <div style={{width:28,height:28,borderRadius:"50%",background:`${colors[i]}22`,border:`2px solid ${colors[i]}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontFamily:"'Syne',sans-serif",fontWeight:700,color:colors[i],flexShrink:0}}>{name[0]}</div>
+            <div style={{fontFamily:"'DM Sans',sans-serif",fontSize:13,fontWeight:500,color:"#fff",flex:1}}>{name}</div>
+            <div style={{fontSize:10,fontFamily:"'DM Sans',sans-serif",color:colors[i],fontWeight:500}}>Roda de Conversa ✓</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  </div>;
+}
+
+function WrapSlideReflection(){
+  return <div className="ws-enter" style={{width:"100%",height:"100%",background:"linear-gradient(150deg,#1a1200 0%,#2d1f00 50%,#0d1a2e 100%)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",position:"relative",overflow:"hidden",padding:24}}>
+    <Orb x="50%" y="-20%" size={220} color="#FF9800" opacity={0.17} blur={80}/><Orb x="-10%" y="60%" size={180} color="#FFB300" opacity={0.11} blur={70}/><Stars n={10} seed={5}/>
+    <div style={{textAlign:"center",width:"100%"}}>
+      <div className="ws-fadeup" style={{animationDelay:"0.05s"}}>
+        <div style={{fontSize:10,fontFamily:"'DM Sans',sans-serif",fontWeight:500,letterSpacing:3,textTransform:"uppercase",color:"#FF9800",marginBottom:14}}>Sua reflexão</div>
+        <div style={{fontSize:28,marginBottom:14}}>🎙️</div>
+      </div>
+      <div className="ws-fadeup" style={{animationDelay:"0.2s",background:"rgba(255,152,0,0.08)",border:"1px solid rgba(255,152,0,0.22)",borderRadius:14,padding:"16px",marginBottom:14}}>
+        <div style={{fontSize:12,fontFamily:"'DM Sans',sans-serif",color:"rgba(255,255,255,0.4)",fontStyle:"italic",marginBottom:8}}>O que você notou sobre o João:</div>
+        <div style={{fontSize:15,fontFamily:"'DM Sans',sans-serif",fontWeight:300,color:"#fff",lineHeight:1.6,fontStyle:"italic"}}>"Ele respondeu à instrução do grupo sem precisar que ela fosse repetida — isso é novo. Ele observou os outros primeiro e depois se juntou com confiança."</div>
+      </div>
+      <div className="ws-fadeup" style={{animationDelay:"0.4s",background:"rgba(255,179,0,0.1)",border:"1px solid rgba(255,179,0,0.18)",borderRadius:10,padding:"10px 13px"}}>
+        <div style={{fontSize:10,fontFamily:"'DM Sans',sans-serif",color:"#FFB300",fontWeight:500,letterSpacing:0.5,marginBottom:4}}>✦ LENTE DE APRENDIZAGEM</div>
+        <div style={{fontSize:12,fontFamily:"'DM Sans',sans-serif",color:"rgba(255,255,255,0.72)",lineHeight:1.55}}>Esta é uma evidência de consolidação da linguagem receptiva — o João está processando antes de responder, um sinal de crescente confiança no inglês.</div>
+      </div>
+    </div>
+  </div>;
+}
+
+function WrapSlideIdentity(){
+  return <div className="ws-enter" style={{width:"100%",height:"100%",background:"linear-gradient(145deg,#0a0a1a 0%,#1a0a2e 50%,#0d2640 100%)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",position:"relative",overflow:"hidden",padding:28}}>
+    <Orb x="30%" y="10%" size={260} color="#9C27B0" opacity={0.2} blur={90}/><Orb x="-10%" y="50%" size={180} color="#3F51B5" opacity={0.14} blur={70}/><Stars n={22} seed={9}/>
+    <div style={{textAlign:"center",width:"100%"}}>
+      <div className="ws-fadeup" style={{animationDelay:"0.05s"}}>
+        <div style={{width:52,height:52,borderRadius:"50%",background:"linear-gradient(135deg,#9C27B0,#3F51B5)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:24,margin:"0 auto 16px",boxShadow:"0 0 36px rgba(156,39,176,0.4)"}}>🌱</div>
+      </div>
+      <div className="ws-fadeup" style={{animationDelay:"0.15s"}}>
+        <div style={{fontSize:12,fontFamily:"'DM Sans',sans-serif",color:"rgba(255,255,255,0.4)",marginBottom:10,letterSpacing:0.5}}>Algo está acontecendo.</div>
+        <div style={{fontSize:28,fontFamily:"'Syne',sans-serif",fontWeight:800,color:"#fff",lineHeight:1.15,marginBottom:16}}>Você está se tornando<br/>
+          <span style={{background:"linear-gradient(90deg,#9C27B0,#00BCD4,#25D366)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent",backgroundClip:"text"}}>uma educadora baseada<br/>em evidências.</span>
+        </div>
+      </div>
+      <div className="ws-fadeup" style={{animationDelay:"0.32s"}}>
+        <div style={{fontSize:13,fontFamily:"'DM Sans',sans-serif",fontWeight:300,color:"rgba(255,255,255,0.62)",lineHeight:1.7,marginBottom:20}}>Cada momento que você captura é um registro de crescimento — para seus alunos e para você.</div>
+      </div>
+      <div className="ws-fadeup" style={{animationDelay:"0.48s",display:"flex",gap:7,justifyContent:"center",flexWrap:"wrap"}}>
+        {["4 momentos","4 crianças","1 semana"].map(t=>(
+          <div key={t} style={{background:"rgba(255,255,255,0.07)",border:"1px solid rgba(255,255,255,0.14)",borderRadius:18,padding:"4px 12px",fontSize:11,fontFamily:"'DM Sans',sans-serif",color:"rgba(255,255,255,0.65)"}}>{t}</div>
+        ))}
+      </div>
+    </div>
+  </div>;
+}
+
+function WrapSlideNextSteps(){
+  return <div className="ws-enter" style={{width:"100%",height:"100%",background:"linear-gradient(150deg,#0a1628 0%,#0d2218 100%)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",position:"relative",overflow:"hidden",padding:"22px 18px"}}>
+    <Orb x="60%" y="0%" size={200} color="#25D366" opacity={0.11} blur={80}/><Orb x="-5%" y="55%" size={170} color="#00BCD4" opacity={0.09} blur={60}/><Stars n={10} seed={13}/>
+    <div style={{width:"100%"}}>
+      <div className="ws-fadeup" style={{animationDelay:"0.05s",textAlign:"center",marginBottom:14}}>
+        <div style={{fontSize:10,fontFamily:"'DM Sans',sans-serif",fontWeight:500,letterSpacing:3,textTransform:"uppercase",color:"rgba(255,255,255,0.38)",marginBottom:4}}>O que vem a seguir</div>
+        <div style={{fontSize:22,fontFamily:"'Syne',sans-serif",fontWeight:800,color:"#fff"}}>Seus Desbloqueios 🗝️</div>
+      </div>
+      {/* Earned */}
+      <div className="ws-float" style={{animationDelay:"0.18s",background:"rgba(37,211,102,0.12)",border:"1.5px solid rgba(37,211,102,0.45)",borderRadius:12,padding:"11px 12px",marginBottom:9}}>
+        <div style={{display:"flex",alignItems:"center",gap:9}}>
+          <div style={{width:32,height:32,borderRadius:"50%",background:"rgba(37,211,102,0.18)",border:"1.5px solid #25D366",display:"flex",alignItems:"center",justifyContent:"center",fontSize:15,flexShrink:0}}>⭐</div>
+          <div style={{flex:1}}>
+            <div style={{fontSize:13,fontFamily:"'Syne',sans-serif",fontWeight:700,color:"#fff",marginBottom:1}}>Primeiro Envio</div>
+            <div style={{fontSize:10.5,fontFamily:"'DM Sans',sans-serif",color:"rgba(255,255,255,0.45)",fontStyle:"italic"}}>Envie sua primeira foto ou vídeo para o The Collective.</div>
+          </div>
+          <div style={{background:"#25D366",color:"#fff",borderRadius:18,padding:"3px 10px",fontSize:10,fontFamily:"'DM Sans',sans-serif",fontWeight:700,flexShrink:0}}>Desbloqueado!</div>
+        </div>
+      </div>
+      {/* Locked group */}
+      <div className="ws-float" style={{animationDelay:"0.28s",background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:12,padding:"11px 12px",display:"flex",flexDirection:"column",gap:10}}>
+        <div style={{display:"flex",alignItems:"flex-start",gap:9}}>
+          <div style={{fontSize:16,flexShrink:0,opacity:0.45,marginTop:1}}>🔒</div>
+          <div style={{flex:1}}>
+            <div style={{fontSize:12,fontFamily:"'Syne',sans-serif",fontWeight:700,color:"rgba(255,255,255,0.65)",marginBottom:2}}>Desbloqueie a medalha 5 Dias Seguidos</div>
+            <div style={{fontSize:10.5,fontFamily:"'DM Sans',sans-serif",color:"rgba(255,255,255,0.38)",fontStyle:"italic",marginBottom:6}}>Documente 5 dias consecutivos.</div>
+            <div style={{display:"flex",alignItems:"center",gap:7}}>
+              <div style={{flex:1,height:4,background:"rgba(255,255,255,0.1)",borderRadius:3,overflow:"hidden"}}>
+                <div style={{width:"80%",height:"100%",background:"linear-gradient(90deg,#FF9800,#FFB300)",borderRadius:3}}/>
+              </div>
+              <div style={{fontSize:10,fontFamily:"'DM Sans',sans-serif",color:"#FF9800",fontWeight:600,flexShrink:0}}>4 / 5</div>
+            </div>
+          </div>
+        </div>
+        <div style={{height:1,background:"rgba(255,255,255,0.06)"}}/>
+        <div style={{display:"flex",alignItems:"flex-start",gap:9}}>
+          <div style={{fontSize:16,flexShrink:0,opacity:0.45,marginTop:1}}>🔒</div>
+          <div style={{flex:1}}>
+            <div style={{fontSize:12,fontFamily:"'Syne',sans-serif",fontWeight:700,color:"rgba(255,255,255,0.65)",marginBottom:2}}>Desbloqueie o Resumo Semanal para Famílias</div>
+            <div style={{fontSize:10.5,fontFamily:"'DM Sans',sans-serif",color:"rgba(255,255,255,0.38)",fontStyle:"italic"}}>Documente cada criança ×3.</div>
+          </div>
+        </div>
+        <div style={{height:1,background:"rgba(255,255,255,0.06)"}}/>
+        <div style={{display:"flex",alignItems:"flex-start",gap:9}}>
+          <div style={{fontSize:16,flexShrink:0,opacity:0.45,marginTop:1}}>🔒</div>
+          <div style={{flex:1}}>
+            <div style={{fontSize:12,fontFamily:"'Syne',sans-serif",fontWeight:700,color:"rgba(255,255,255,0.65)",marginBottom:2}}>Desbloqueie o Gerador de Relatórios do Aluno</div>
+            <div style={{fontSize:10.5,fontFamily:"'DM Sans',sans-serif",color:"rgba(255,255,255,0.38)",fontStyle:"italic"}}>Faça uma reflexão para cada criança ×3.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>;
+}
+
+function WrapSlideOutro(){
+  return <div className="ws-enter" style={{width:"100%",height:"100%",background:"linear-gradient(145deg,#032414 0%,#0a2540 50%,#0d1020 100%)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",position:"relative",overflow:"hidden",padding:28}}>
+    <Orb x="20%" y="0%" size={240} color="#25D366" opacity={0.19} blur={90}/><Orb x="55%" y="50%" size={180} color="#128C7E" opacity={0.14} blur={70}/><Stars n={20} seed={17}/>
+    <div style={{textAlign:"center"}}>
+      <div className="ws-count" style={{animationDelay:"0.1s"}}>
+        <div style={{fontSize:52,marginBottom:12,animation:"pulse 2s ease-in-out infinite"}}>💛</div>
+      </div>
+      <div className="ws-fadeup" style={{animationDelay:"0.28s"}}>
+        <div style={{fontSize:30,fontFamily:"'Syne',sans-serif",fontWeight:800,color:"#fff",lineHeight:1.2,marginBottom:12}}>Até<br/>segunda.</div>
+        <div style={{fontSize:13,fontFamily:"'DM Sans',sans-serif",fontWeight:300,color:"rgba(255,255,255,0.58)",lineHeight:1.75,marginBottom:22}}>Seu Diário de Aprendizagem está pronto.<br/>As famílias foram atualizadas.<br/>Você esteve presente para seus alunos esta semana.</div>
+      </div>
+      <div className="ws-fadeup" style={{animationDelay:"0.5s"}}>
+        <div style={{display:"inline-block",background:"linear-gradient(90deg,#25D366,#128C7E)",borderRadius:22,padding:"9px 24px",fontSize:12,fontFamily:"'Syne',sans-serif",fontWeight:700,color:"#fff",letterSpacing:0.5,boxShadow:"0 4px 18px rgba(37,211,102,0.32)"}}>The Collective · Semana 1 Concluída ✦</div>
+      </div>
+    </div>
+  </div>;
+}
+
+const WRAP_SLIDES = ["intro","moments","children","reflection","identity","nextsteps","outro"];
+
+function WeeklyWrapOverlay({onClose}){
+  const [slideIdx,setSlideIdx]=useState(0);
+  const [sk,setSk]=useState(0);
+  const total=WRAP_SLIDES.length;
+  function handleTap(e){
+    const x=e.clientX||0, w=e.currentTarget.offsetWidth;
+    if(x<w*0.25&&slideIdx>0){setSlideIdx(i=>i-1);setSk(k=>k+1);}
+    else if(slideIdx<total-1){setSlideIdx(i=>i+1);setSk(k=>k+1);}
+    else{onClose();}
+  }
+  const map={intro:<WrapSlideIntro/>,moments:<WrapSlideMoments sk={sk}/>,children:<WrapSlideChildren/>,reflection:<WrapSlideReflection/>,identity:<WrapSlideIdentity/>,nextsteps:<WrapSlideNextSteps/>,outro:<WrapSlideOutro/>};
+  return <div onClick={handleTap} style={{position:"absolute",inset:0,borderRadius:32,overflow:"hidden",cursor:"pointer",zIndex:20}}>
+    <WrapDots total={total} current={slideIdx}/>
+    <div style={{width:"100%",height:"100%"}}>{map[WRAP_SLIDES[slideIdx]]}</div>
+    {slideIdx===total-1&&<div style={{position:"absolute",bottom:16,left:0,right:0,textAlign:"center",fontSize:10,fontFamily:"'DM Sans',sans-serif",color:"rgba(255,255,255,0.3)",pointerEvents:"none"}}>Toque para voltar ao chat</div>}
+    {slideIdx>0&&slideIdx<total-1&&<div style={{position:"absolute",bottom:14,left:0,right:0,display:"flex",justifyContent:"space-between",padding:"0 16px",pointerEvents:"none"}}>
+      <div style={{fontSize:9,color:"rgba(255,255,255,0.2)",fontFamily:"'DM Sans',sans-serif"}}>← voltar</div>
+      <div style={{fontSize:9,color:"rgba(255,255,255,0.2)",fontFamily:"'DM Sans',sans-serif"}}>próximo →</div>
+    </div>}
+  </div>;
+}
+
+// ── WA COMPONENTS ─────────────────────────────────────────────────────────────
+function fmt(text){
+  return text.split("\n").map((line,i,arr)=>{
+    const parts=line.split(/\*(.*?)\*/g);
+    return <span key={i}>{parts.map((p,j)=>j%2===1?<strong key={j}>{p}</strong>:<span key={j}>{p}</span>)}{i<arr.length-1&&<br/>}</span>;
+  });
+}
+function Ts({text}){return <div style={{textAlign:"center",margin:"8px 0"}}><span style={{fontSize:10.5,color:WA.subtext,background:"rgba(255,255,255,0.65)",borderRadius:7,padding:"2px 8px"}}>{text}</span></div>;}
+function SysBubble({text}){const t=new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});return <div style={{display:"flex",marginBottom:2}}><div style={{background:WA.bubble,borderRadius:"0 10px 10px 10px",padding:"7px 10px 5px",maxWidth:"83%",boxShadow:"0 1px 2px rgba(0,0,0,0.1)",fontSize:13,color:WA.text,lineHeight:1.5}}>{fmt(text)}<div style={{fontSize:10,color:WA.subtext,textAlign:"right",marginTop:2}}>{t}</div></div></div>;}
+function OutBubble({text}){const t=new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});return <div style={{display:"flex",justifyContent:"flex-end",marginBottom:2}}><div style={{background:WA.outgoing,borderRadius:"10px 0 10px 10px",padding:"7px 10px 5px",maxWidth:"78%",boxShadow:"0 1px 2px rgba(0,0,0,0.1)",fontSize:13,color:WA.text,lineHeight:1.5}}>{text}<div style={{fontSize:10,color:WA.subtext,textAlign:"right",marginTop:2}}>{t} ✓✓</div></div></div>;}
+function MediaBubble({label,icon,isVoice}){
+  const t=new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+  return <div style={{display:"flex",justifyContent:"flex-end",marginBottom:2}}>
+    <div style={{background:WA.outgoing,borderRadius:"10px 0 10px 10px",padding:"8px 10px 5px",minWidth:155,boxShadow:"0 1px 2px rgba(0,0,0,0.1)"}}>
+      {isVoice?<div style={{display:"flex",alignItems:"center",gap:7}}><span style={{fontSize:16}}>🎙️</span><div style={{flex:1}}><div style={{height:3,background:"#ccc",borderRadius:2,marginBottom:3}}><div style={{width:"57%",height:"100%",background:WA.header,borderRadius:2}}/></div><div style={{fontSize:10,color:WA.subtext}}>{label}</div></div><span style={{fontSize:13,color:WA.header}}>▶</span></div>
+      :<div style={{display:"flex",alignItems:"center",gap:7}}><span style={{fontSize:19}}>{icon}</span><div><div style={{fontSize:11.5,fontWeight:500,color:WA.text}}>{label}</div><div style={{fontSize:10,color:WA.subtext}}>Enviado ✓</div></div></div>}
+      <div style={{fontSize:10,color:WA.subtext,textAlign:"right",marginTop:3}}>{t} ✓✓</div>
+    </div>
+  </div>;
+}
+function QuickReplies({buttons,activeButton,locked,chosenIdx,onTap}){
+  if(!buttons)return null;
+  return <div style={{marginTop:4,marginBottom:4,paddingLeft:1}}>
+    <div style={{display:"flex",flexWrap:"wrap",gap:5}}>
+      {buttons.map((btn,i)=>{
+        const isActive=activeButton===i, isChosen=locked&&chosenIdx===i;
+        return <button key={i} onClick={(!locked&&isActive)?()=>onTap(i):undefined} style={{padding:"5px 11px",background:isChosen?WA.green:"#fff",border:`1.5px solid ${isChosen?WA.green:isActive&&!locked?WA.green:"#999"}`,borderRadius:15,color:isChosen?"#fff":isActive&&!locked?"#128C7E":"#555",fontSize:12,fontWeight:isActive&&!locked?600:400,cursor:isActive&&!locked?"pointer":"default",opacity:locked&&!isChosen?0.42:!isActive&&!locked?0.7:1,transition:"all 0.12s",fontFamily:"inherit"}}>{btn}</button>;
+      })}
+    </div>
+  </div>;
+}
+function MilestoneCard({text}){return <div style={{margin:"8px 0 4px",background:"linear-gradient(135deg,#128C7E,#075E54)",borderRadius:11,padding:"12px 13px",boxShadow:"0 3px 10px rgba(18,140,126,0.24)"}}>{text.split("\n\n").map((p,i)=><p key={i} style={{margin:i===0?"0 0 5px 0":"4px 0 0 0",fontSize:i===0?13:12,fontWeight:i===0?700:400,color:"#fff",lineHeight:1.5}}>{p}</p>)}</div>;}
+function WeeklyWrapTeaser({onOpen}){
+  return <div style={{margin:"8px 0 4px",cursor:"pointer"}} onClick={onOpen}>
+    <div style={{background:"linear-gradient(135deg,#0a2540,#0d3d2e)",borderRadius:12,overflow:"hidden",boxShadow:"0 3px 12px rgba(0,0,0,0.2)",border:"1px solid rgba(37,211,102,0.25)"}}>
+      <div style={{padding:"12px 14px"}}>
+        <div style={{fontSize:9.5,fontFamily:"'DM Sans',sans-serif",fontWeight:500,letterSpacing:2.5,textTransform:"uppercase",color:"#25D366",marginBottom:4}}>The Collective · Semana 1</div>
+        <div style={{fontSize:17,fontFamily:"'Syne',sans-serif",fontWeight:800,color:"#fff",marginBottom:2}}>Sua Semana de Aprendizagem</div>
+        <div style={{fontSize:11,fontFamily:"'DM Sans',sans-serif",color:"rgba(255,255,255,0.5)",marginBottom:12}}>Ana · G4 · 7–11 de Abril</div>
+        <div style={{display:"flex",gap:8}}>
+          {[{n:"4",l:"momentos"},{n:"4",l:"crianças"},{n:"1",l:"semana"}].map((s,i)=>(
+            <div key={i} style={{flex:1,background:"rgba(255,255,255,0.07)",borderRadius:8,padding:"6px 8px",textAlign:"center"}}>
+              <div style={{fontSize:18,fontWeight:800,color:"#25D366",fontFamily:"'Syne',sans-serif"}}>{s.n}</div>
+              <div style={{fontSize:9,color:"rgba(255,255,255,0.5)",fontFamily:"'DM Sans',sans-serif"}}>{s.l}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div style={{background:"#25D366",padding:"8px 14px",display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
+        <span style={{fontSize:12,fontFamily:"'DM Sans',sans-serif",fontWeight:700,color:"#fff"}}>▶ Toque para abrir seu Resumo Semanal</span>
+      </div>
+    </div>
+  </div>;
+}
+function FamilyShareCard({onContinue}){
+  return <div style={{margin:"8px 0 4px",background:"#fff",borderRadius:12,overflow:"hidden",boxShadow:"0 2px 8px rgba(0,0,0,0.1)"}}>
+    <div style={{background:"linear-gradient(135deg,#1565C0,#0D47A1)",padding:"11px 13px",color:"#fff"}}>
+      <div style={{fontSize:10,opacity:0.8,marginBottom:1}}>The Collective · G4 · Semana 1</div>
+      <div style={{fontSize:14,fontWeight:700}}>Prévia da Atualização Familiar 👨‍👩‍👧</div>
+    </div>
+    <div style={{padding:"11px 13px"}}>
+      <p style={{fontSize:12,color:WA.text,lineHeight:1.6,margin:"0 0 9px 0"}}>Esta semana na G4, nossas crianças mostraram um crescimento real durante a Roda de Conversa. Aqui estão alguns momentos de aprendizagem que capturamos:</p>
+      {[{name:"João",note:"Respondeu de forma independente a uma instrução de várias etapas em inglês."},{name:"Sofia",note:"Iniciou uma resposta à pergunta de um colega sem estímulo."},{name:"Pedro",note:"Manteve o foco e fez uma pergunta esclarecedora em inglês."},{name:"Sthefanie",note:"Usou corretamente um novo item de vocabulário em uma discussão em grupo."}].map(c=>(
+        <div key={c.name} style={{display:"flex",gap:8,marginBottom:7,background:"#F8F9FA",borderRadius:8,padding:"7px 9px"}}>
+          <div style={{width:26,height:26,borderRadius:"50%",background:"linear-gradient(135deg,#128C7E,#25D366)",display:"flex",alignItems:"center",justifyContent:"center",color:"#fff",fontWeight:700,fontSize:10,flexShrink:0}}>{c.name[0]}</div>
+          <div><div style={{fontSize:12,fontWeight:600,color:WA.text,marginBottom:1}}>{c.name}</div><div style={{fontSize:11,color:WA.subtext,lineHeight:1.4}}>{c.note}</div></div>
+        </div>
+      ))}
+      <button onClick={onContinue} style={{width:"100%",background:WA.green,color:"#fff",border:"none",borderRadius:8,padding:"9px",fontSize:13,fontWeight:600,cursor:"pointer",marginTop:4,fontFamily:"inherit"}}>Aprovar e Enviar ✓</button>
+    </div>
+  </div>;
+}
+function FinalCard(){return <div style={{margin:"8px 0 4px",background:"linear-gradient(135deg,#128C7E 0%,#1565C0 100%)",borderRadius:11,padding:"16px 14px",textAlign:"center",boxShadow:"0 4px 14px rgba(18,140,126,0.2)"}}><div style={{fontSize:28,marginBottom:5}}>🎓</div><div style={{fontSize:14,fontWeight:700,color:"#fff",marginBottom:5}}>Semana 1 Concluída</div><div style={{fontSize:12,color:"rgba(255,255,255,0.88)",lineHeight:1.6,marginBottom:10}}>Você documentou 4 crianças, capturou momentos reais de aprendizagem e compartilhou evidências com as famílias.</div><div style={{background:"rgba(255,255,255,0.15)",borderRadius:8,padding:"8px 11px",fontSize:11.5,color:"#fff",lineHeight:1.5}}>Você está construindo os hábitos de uma educadora baseada em evidências. 💛</div></div>;}
+
+// ── JOURNEY DATA ──────────────────────────────────────────────────────────────
+const DAYS=[
+  {id:"mon",label:"SEG",longLabel:"Segunda-feira",date:"7 Abr",steps:[
+    {id:"mon-1",messages:[{type:"system",text:"Bom dia, Ana. ☀️\n\nGostaria de uma sugestão de quem observar e documentar hoje na G4?"}],buttons:["Sim, por favor","Hoje não"],activeButton:0},
+    {id:"mon-2",messages:[{type:"system",text:"Revisei seu Diário de Aprendizagem.\n\nSugiro que você grave um vídeo curto do *João* durante a Roda de Conversa hoje."}],buttons:["Ok","Outra sugestão"],activeButton:0},
+    {id:"mon-3",messages:[{type:"system",text:"Não precisa ser longo — menos de um minuto é perfeito.\n\nApenas o suficiente para mostrar como o João está participando.\n\nEnvie o vídeo aqui e eu cuido do resto."}],buttons:["Enviar vídeo 📹","Mais tarde"],activeButton:0},
+    {id:"mon-4",messages:[{type:"media",label:"roda_conversa_joao.mp4",icon:"🎥"},{type:"system",text:"Ótimo. Vou marcar isso e adicionar ao Diário de Aprendizagem.\n\nQuem você estava documentando?"}],buttons:["João","Sofia","Pedro","Sthefanie"],activeButton:0},
+    {id:"mon-5",messages:[{type:"system",text:"E qual era a etapa da aula?"}],buttons:["Roda de Conversa","Trabalho em Grupo","Hora da História","Brincar Livre"],activeButton:0},
+    {id:"mon-6",messages:[{type:"system",text:"Antes de sair — algo sobre o João de hoje que você não quer esquecer?"}],buttons:["Gravar áudio 🎙️","Pular"],activeButton:0},
+    {id:"mon-7",messages:[{type:"media",label:"audio_0:14",isVoice:true},{type:"system",text:"Salvo. ✅\n\nAdicionei tudo ao registro do João no seu Diário de Aprendizagem."}],buttons:null,milestone:"🎉 Primeira documentação concluída!\n\nVocê está começando a tornar a aprendizagem visível.\n\nVocê ficará feliz por ter capturado isso na hora de escrever os relatórios."},
+  ]},
+  {id:"tue",label:"TER",longLabel:"Terça-feira",date:"8 Abr",steps:[
+    {id:"tue-1",messages:[{type:"system",text:"Bom dia, Ana. ☀️\n\nGostaria de uma sugestão de quem observar e documentar hoje na G4?"}],buttons:["Sim, por favor","Hoje não"],activeButton:null,noResponse:true},
+    {id:"tue-2",messages:[{type:"timestamp",text:"— Mais tarde naquele dia —"},{type:"system",text:"Sem problemas pelo dia de hoje, Ana. 💛\n\nLecionar é intenso — nós entendemos.\n\nTente novamente amanhã. Cada momento que você captura conta."}],buttons:null,isInfo:true},
+  ]},
+  {id:"wed",label:"QUA",longLabel:"Quarta-feira",date:"9 Abr",steps:[
+    {id:"wed-1",messages:[{type:"system",text:"Bom dia, Ana. 👋\n\nNotei que não houve documentação ontem.\n\nSe algo está tornando isso difícil na prática, estou aqui.\n\nCaso contrário — vamos tentar de novo hoje?"}],buttons:["Sim, vamos lá","Enviar mensagem"],activeButton:0},
+    {id:"wed-2",messages:[{type:"system",text:"Ótimo. 💚\n\nHoje sugiro que você documente a *Sofia* durante a Roda de Conversa.\n\nEla ainda não foi documentada esta semana."}],buttons:["Ok","Outra sugestão"],activeButton:0},
+    {id:"wed-3",messages:[{type:"system",text:"Perfeito. Envie o vídeo aqui quando estiver pronta."}],buttons:["Enviar vídeo 📹","Mais tarde"],activeButton:0},
+    {id:"wed-4",messages:[{type:"media",label:"roda_conversa_sofia.mp4",icon:"🎥"},{type:"system",text:"Entendi. Quem você estava documentando?"}],buttons:["João","Sofia","Pedro","Sthefanie"],activeButton:1},
+    {id:"wed-5",messages:[{type:"system",text:"E qual era a etapa da aula?"}],buttons:["Roda de Conversa","Trabalho em Grupo","Hora da História","Brincar Livre"],activeButton:0},
+    {id:"wed-6",messages:[{type:"system",text:"Algo sobre a Sofia de hoje que você não quer esquecer?"}],buttons:["Gravar áudio 🎙️","Pular"],activeButton:0},
+    {id:"wed-7",messages:[{type:"media",label:"audio_0:09",isVoice:true},{type:"system",text:"Salvo. ✅\n\nO momento da Sofia já está no seu Diário de Aprendizagem."}],buttons:null,isInfo:true},
+  ]},
+  {id:"thu",label:"QUI",longLabel:"Quinta-feira",date:"10 Abr",steps:[
+    {id:"thu-1",messages:[{type:"system",text:"Bom dia, Ana. ☀️\n\nGostaria de uma sugestão de quem observar hoje na G4?"}],buttons:["Sim, por favor","Hoje não"],activeButton:0},
+    {id:"thu-2",messages:[{type:"system",text:"Hoje sugiro o *Pedro* durante a Roda de Conversa.\n\nEle é o único na G4 sem documentação esta semana."}],buttons:["Ok","Outra sugestão"],activeButton:0},
+    {id:"thu-3",messages:[{type:"timestamp",text:"— Após a Roda de Conversa —"},{type:"system",text:"A Roda de Conversa acabou de terminar.\n\nVocê teve a chance de documentar o Pedro?"}],buttons:["Enviar agora 📹","Hoje não"],activeButton:0},
+    {id:"thu-4",messages:[{type:"media",label:"roda_conversa_pedro.mp4",icon:"🎥"},{type:"system",text:"Legal. Quem você estava documentando?"}],buttons:["João","Sofia","Pedro","Sthefanie"],activeButton:2},
+    {id:"thu-5",messages:[{type:"system",text:"E qual era a etapa da aula?"}],buttons:["Roda de Conversa","Trabalho em Grupo","Hora da História","Brincar Livre"],activeButton:0},
+    {id:"thu-6",messages:[{type:"system",text:"Algo sobre o Pedro que você não quer esquecer?"}],buttons:["Gravar áudio 🎙️","Pular"],activeButton:0},
+    {id:"thu-7",messages:[{type:"media",label:"audio_0:11",isVoice:true},{type:"system",text:"Salvo. ✅"}],buttons:null,milestone:"📈 Agora você tem três momentos documentados esta semana.\n\nVocê está começando a construir um registro claro de evidências de aprendizagem.\n\nVocê está construindo os hábitos de uma educadora baseada em evidências."},
+  ]},
+  {id:"fri",label:"SEX",longLabel:"Sexta-feira",date:"11 Abr",steps:[
+    {id:"fri-1",messages:[{type:"system",text:"Bom dia, Ana. ☀️\n\nÚltimo dia da semana. Gostaria de uma sugestão para a G4 hoje?"}],buttons:["Sim, por favor","Hoje não"],activeButton:0},
+    {id:"fri-2",messages:[{type:"system",text:"Hoje sugiro a *Sthefanie* durante a Roda de Conversa.\n\nIsso completaria a documentação de todas as quatro crianças esta semana."}],buttons:["Ok","Outra sugestão"],activeButton:0},
+    {id:"fri-3",messages:[{type:"timestamp",text:"— Após a Roda de Conversa —"},{type:"system",text:"A Roda de Conversa acabou de terminar.\n\nPronta para enviar a documentação da Sthefanie?"}],buttons:["Enviar agora 📹","Hoje não"],activeButton:0},
+    {id:"fri-4",messages:[{type:"media",label:"roda_conversa_sthefanie.mp4",icon:"🎥"},{type:"system",text:"Entendi. Quem você estava documentando?"}],buttons:["João","Sofia","Pedro","Sthefanie"],activeButton:3},
+    {id:"fri-5",messages:[{type:"system",text:"E qual era a etapa da aula?"}],buttons:["Roda de Conversa","Trabalho em Grupo","Hora da História","Brincar Livre"],activeButton:0},
+    {id:"fri-6",messages:[{type:"system",text:"Algo sobre a Sthefanie que você não quer esquecer?"}],buttons:["Gravar áudio 🎙️","Pular"],activeButton:0},
+    {id:"fri-7",messages:[{type:"media",label:"audio_0:08",isVoice:true},{type:"system",text:"Salvo. ✅\n\nO momento da Sthefanie está no seu Diário de Aprendizagem."}],buttons:null,isInfo:true},
+    {id:"fri-8",messages:[{type:"timestamp",text:"— Fim da semana —"},{type:"system",text:"É o fim da semana, Ana.\n\nReuni toda a sua documentação."}],buttons:["Me mostre 👀","Mais tarde"],activeButton:0},
+    {id:"fri-9",messages:[],buttons:null,isWeeklyWrap:true},
+    {id:"fri-10",messages:[{type:"system",text:"A documentação desta semana está organizada no seu Diário de Aprendizagem.\n\nVocê tem três momentos documentados para cada criança. Você desbloqueou o compartilhamento com famílias. 🎁\n\nGostaria de visualizar o que as famílias receberão?"}],buttons:["Pré-visualizar 👀","Mais tarde"],activeButton:0},
+    {id:"fri-11",messages:[],buttons:null,isFamilyShare:true},
+    {id:"fri-12",messages:[{type:"system",text:"Como foi documentar na prática esta semana?"}],buttons:["Tranquilo","Desafiador"],activeButton:1},
+    {id:"fri-13",messages:[{type:"system",text:"Você poderia nos contar o que tornou isso difícil?\n\nVocê pode enviar um áudio ou uma mensagem — o que for mais fácil."}],buttons:["Enviar áudio 🎙️","Enviar mensagem"],activeButton:0},
+    {id:"fri-14",messages:[{type:"media",label:"audio_0:22",isVoice:true},{type:"system",text:"Obrigado, Ana. 💛\n\nRecebemos seu feedback e alguém da nossa equipe entrará em contato.\n\nTenha um bom fim de semana. Até segunda."}],buttons:null,isFinal:true},
+  ]},
+];
+
+// ── MAIN APP ──────────────────────────────────────────────────────────────────
+function App(){
+  const [activeDayIdx,setActiveDayIdx]=useState(0);
+  const [completedSteps,setCompletedSteps]=useState(0);
+  const [chosen,setChosen]=useState({});
+  const [wrapOpen,setWrapOpen]=useState(false);
+  const chatRef=useRef(null);
+
+  const day=DAYS[activeDayIdx], steps=day.steps;
+  const currentStep=steps[completedSteps], isVeryLastStep=completedSteps===steps.length-1;
+
+  useEffect(()=>{setCompletedSteps(0);setChosen({});setWrapOpen(false);},[activeDayIdx]);
+  useEffect(()=>{if(chatRef.current&&!wrapOpen)setTimeout(()=>{chatRef.current.scrollTop=chatRef.current.scrollHeight;},40);},[completedSteps,chosen,wrapOpen]);
+
+  function advance(){setCompletedSteps(p=>Math.min(p+1,steps.length-1));}
+  function handleTap(step,idx){setChosen(p=>({...p,[step.id]:idx}));setTimeout(advance,180);}
+
+  const visibleSteps=steps.slice(0,completedSteps+1);
+
+  return <div style={{minHeight:"100vh",background:"linear-gradient(160deg,#e0f2f1 0%,#e3f2fd 100%)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"flex-start",paddingTop:24,paddingBottom:28,fontFamily:"-apple-system,'Helvetica Neue',sans-serif"}}>
+    <div style={{marginBottom:12,textAlign:"center"}}>
+      <div style={{fontSize:11,color:WA.header,fontWeight:700,letterSpacing:1.1,textTransform:"uppercase",marginBottom:1}}>The Collective</div>
+      <div style={{fontSize:10,color:WA.subtext}}>Demo de Experiência do Professor · Semana 1</div>
+    </div>
+
+    <div style={{width:355,maxWidth:"96vw",background:"#1a1a1a",borderRadius:42,padding:"9px 9px 14px",boxShadow:"0 26px 64px rgba(0,0,0,0.36),0 0 0 1px rgba(255,255,255,0.06)"}}>
+      <div style={{width:100,height:24,background:"#000",borderRadius:16,margin:"0 auto 7px auto"}}/>
+      <div style={{borderRadius:32,overflow:"hidden",background:WA.bg,display:"flex",flexDirection:"column",position:"relative"}}>
+
+        {wrapOpen&&<WeeklyWrapOverlay onClose={()=>{setWrapOpen(false);advance();}}/>}
+
+        <div style={{background:WA.header,padding:"8px 12px",display:"flex",alignItems:"center",gap:8,flexShrink:0}}>
+          <span style={{fontSize:16,color:"rgba(255,255,255,0.8)"}}>‹</span>
+          <div style={{width:32,height:32,borderRadius:"50%",background:"linear-gradient(135deg,#25D366,#128C7E)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:15,flexShrink:0}}>🤝</div>
+          <div style={{flex:1}}>
+            <div style={{fontSize:13,fontWeight:600,color:"#fff",lineHeight:1.2}}>The Collective</div>
+            <div style={{fontSize:10,color:"rgba(255,255,255,0.7)"}}>G4 · Turma da Ana</div>
+          </div>
+          <span style={{fontSize:16,color:"rgba(255,255,255,0.7)"}}>⋮</span>
+        </div>
+
+        <div style={{background:WA.headerDark,display:"flex",flexShrink:0}}>
+          {DAYS.map((d,i)=>(
+            <button key={d.id} onClick={()=>setActiveDayIdx(i)} style={{flex:1,padding:"5px 2px 4px",border:"none",background:i===activeDayIdx?"rgba(255,255,255,0.1)":"transparent",color:i===activeDayIdx?"#fff":"rgba(255,255,255,0.48)",fontSize:9,fontWeight:600,cursor:"pointer",letterSpacing:0.4,fontFamily:"inherit",borderBottom:i===activeDayIdx?`2px solid ${WA.green}`:"2px solid transparent"}}>
+              {d.label}<br/><span style={{fontSize:8,fontWeight:400}}>{d.date}</span>
+            </button>
+          ))}
+        </div>
+
+        <div ref={chatRef} style={{height:450,overflowY:"auto",padding:"8px 10px",display:"flex",flexDirection:"column",scrollBehavior:"smooth"}}>
+          <Ts text={`${day.longLabel}, ${day.date}`}/>
+          {visibleSteps.map((step,si)=>{
+            const isCurrent=si===completedSteps, stepChosen=chosen[step.id]??null, isLocked=stepChosen!==null;
+            return <div key={step.id}>
+              {step.messages.map((msg,mi)=>{
+                if(msg.type==="system")return <SysBubble key={mi} text={msg.text}/>;
+                if(msg.type==="outgoing")return <OutBubble key={mi} text={msg.text}/>;
+                if(msg.type==="media")return <MediaBubble key={mi} label={msg.label} icon={msg.icon} isVoice={msg.isVoice}/>;
+                if(msg.type==="timestamp")return <Ts key={mi} text={msg.text}/>;
+                return null;
+              })}
+              {isLocked&&step.buttons&&<OutBubble text={step.buttons[stepChosen]}/>}
+              {step.buttons&&!step.noResponse&&<QuickReplies buttons={step.buttons} activeButton={step.activeButton} locked={isLocked} chosenIdx={stepChosen} onTap={idx=>handleTap(step,idx)}/>}
+              {step.noResponse&&isCurrent&&<>
+                <QuickReplies buttons={step.buttons} activeButton={null} locked={true} chosenIdx={null} onTap={()=>{}}/>
+                <div style={{textAlign:"center",margin:"4px 0 6px",fontSize:10.5,color:WA.subtext,fontStyle:"italic"}}>[Ana não responde]</div>
+                <div style={{display:"flex",justifyContent:"center",marginTop:4}}><button onClick={advance} style={{background:"#FFF8E1",border:"1.5px solid #FFB300",borderRadius:16,padding:"5px 16px",color:"#795548",fontSize:11.5,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}>⏩ Pular para o próximo dia</button></div>
+              </>}
+              {step.milestone&&<MilestoneCard text={step.milestone}/>}
+              {isCurrent&&step.isInfo&&!isVeryLastStep&&<div style={{display:"flex",justifyContent:"center",marginTop:6}}><button onClick={advance} style={{background:"#fff",border:"1.5px solid #D0D0D0",borderRadius:16,padding:"5px 16px",color:WA.subtext,fontSize:11.5,fontWeight:500,cursor:"pointer",fontFamily:"inherit"}}>Continuar →</button></div>}
+              {isCurrent&&step.milestone&&!isVeryLastStep&&<div style={{display:"flex",justifyContent:"center",marginTop:6}}><button onClick={advance} style={{background:WA.green,border:"none",borderRadius:16,padding:"5px 16px",color:"#fff",fontSize:11.5,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}>Continuar →</button></div>}
+              {step.isWeeklyWrap&&isCurrent&&<WeeklyWrapTeaser onOpen={()=>setWrapOpen(true)}/>}
+              {step.isFamilyShare&&isCurrent&&<FamilyShareCard onContinue={advance}/>}
+              {step.isFinal&&<FinalCard/>}
+            </div>;
+          })}
+          {isVeryLastStep&&!currentStep.isFinal&&activeDayIdx<DAYS.length-1&&<div style={{display:"flex",justifyContent:"center",marginTop:8}}><button onClick={()=>setActiveDayIdx(activeDayIdx+1)} style={{background:WA.green,color:"#fff",border:"none",borderRadius:16,padding:"6px 20px",fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}>Próximo: {DAYS[activeDayIdx+1]?.longLabel} →</button></div>}
+          {isVeryLastStep&&currentStep.isFinal&&activeDayIdx<DAYS.length-1&&<div style={{display:"flex",justifyContent:"center",marginTop:8}}><button onClick={()=>setActiveDayIdx(activeDayIdx+1)} style={{background:WA.green,color:"#fff",border:"none",borderRadius:16,padding:"6px 20px",fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}>Próximo: {DAYS[activeDayIdx+1]?.longLabel} →</button></div>}
+        </div>
+
+        <div style={{background:"#F0F0F0",borderTop:"1px solid #E0E0E0",padding:"6px 9px",display:"flex",alignItems:"center",gap:6,flexShrink:0}}>
+          <div style={{flex:1,background:"#fff",borderRadius:18,padding:"6px 11px",fontSize:12,color:"#AAAAAA",border:"1px solid #E8E8E8"}}>Mensagem</div>
+          <div style={{width:30,height:30,borderRadius:"50%",background:WA.green,display:"flex",alignItems:"center",justifyContent:"center",fontSize:13,color:"#fff"}}>🎙</div>
+        </div>
+      </div>
+    </div>
+
+    <div style={{marginTop:12,display:"flex",gap:5,alignItems:"center"}}>
+      {DAYS.map((d,i)=><div key={d.id} style={{width:i===activeDayIdx?20:7,height:7,borderRadius:4,background:i===activeDayIdx?WA.green:i<activeDayIdx?WA.header:"rgba(0,0,0,0.13)",transition:"all 0.3s"}}/>)}
+    </div>
+    <div style={{marginTop:4,fontSize:10,color:WA.subtext}}>{day.longLabel} · {completedSteps+1} de {steps.length}</div>
+  </div>;
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
